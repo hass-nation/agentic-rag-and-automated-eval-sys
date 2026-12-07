@@ -13,8 +13,14 @@ venv/
 .ruff_cache/
 htmlcov/
 .coverage
-artifacts/
+artifacts/*
 data/
 *.log
 .DS_Store
 Thumbs.db
+
+# Keep the raw benchmark reports so the README numbers can be reproduced.
+!artifacts/benchmarks/
+artifacts/benchmarks/*
+!artifacts/benchmarks/benchmark-*.json
+!artifacts/benchmarks/benchmark-*.md

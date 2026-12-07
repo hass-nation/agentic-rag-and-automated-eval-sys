@@ -1,0 +1,229 @@
+{
+  "generated_at": "2026-12-07T06:39:07.314763Z",
+  "dataset": "configs\\benchmark_cases.jsonl",
+  "judge": "llm+lexical-fallback",
+  "cases": 4,
+  "variants": [
+    {
+      "name": "baseline",
+      "cases": 4,
+      "faithfulness": 0.5,
+      "context_recall": 0.4924,
+      "source_recall": 1.0,
+      "citation_accuracy": 1.0,
+      "p95_latency_s": 2.849,
+      "mean_latency_s": 1.78,
+      "answer_rate": 1.0,
+      "insufficient_rate": 0.0,
+      "error_rate": 0.0,
+      "mean_retries": 0.0,
+      "per_step_p95_ms": {
+        "retrieval_ms": 326.51,
+        "rerank_ms": 0.0,
+        "generation_ms": 2147.43,
+        "total_ms": 2849.43
+      }
+    },
+    {
+      "name": "full",
+      "cases": 4,
+      "faithfulness": 0.8333,
+      "context_recall": 0.8454,
+      "source_recall": 1.0,
+      "citation_accuracy": 0.5,
+      "p95_latency_s": 9.112,
+      "mean_latency_s": 7.353,
+      "answer_rate": 1.0,
+      "insufficient_rate": 0.0,
+      "error_rate": 0.0,
+      "mean_retries": 0.0,
+      "per_step_p95_ms": {
+        "retrieval_ms": 230.15,
+        "rerank_ms": 6985.93,
+        "generation_ms": 871.99,
+        "total_ms": 9111.93
+      }
+    }
+  ],
+  "results": [
+    {
+      "case_id": "nvda-fy24-revenue",
+      "variant": "baseline",
+      "question": "What was NVIDIA's total revenue for fiscal year 2024, and how much did it grow year over year?",
+      "answer": "NVIDIA's total revenue for fiscal year 2024 was $60.9 billion [nvidia-10k-fy2024.pdf, 36]. This was a 126% increase from the previous fiscal year [nvidia-10k-fy2024.pdf, 36].",
+      "status": "ok",
+      "faithfulness": 1.0,
+      "context_recall": 0.5833,
+      "source_recall": 1.0,
+      "citation_accuracy": 1.0,
+      "retries": 0,
+      "timings": {
+        "decompose_ms": 0.003,
+        "retrieval_ms": 372.645,
+        "rerank_ms": 0.003,
+        "grading_ms": 702.887,
+        "generation_ms": 626.214,
+        "citation_check_ms": 0.059,
+        "total_ms": 1733.526
+      },
+      "error": null
+    },
+    {
+      "case_id": "nvda-fy24-net-income",
+      "variant": "baseline",
+      "question": "What was NVIDIA's net income for fiscal year 2024?",
+      "answer": "NVIDIA's net income for fiscal year 2024 was $60.9 billion, as stated in [nvidia-10k-fy2024.pdf, 36].",
+      "status": "ok",
+      "faithfulness": 1.0,
+      "context_recall": 0.3333,
+      "source_recall": 1.0,
+      "citation_accuracy": 1.0,
+      "retries": 0,
+      "timings": {
+        "decompose_ms": 0.005,
+        "retrieval_ms": 60.766,
+        "rerank_ms": 0.003,
+        "grading_ms": 554.589,
+        "generation_ms": 493.924,
+        "citation_check_ms": 0.086,
+        "total_ms": 1115.961
+      },
+      "error": null
+    },
+    {
+      "case_id": "nvda-fy24-data-center",
+      "variant": "baseline",
+      "question": "How much revenue did NVIDIA's Data Center market generate in fiscal year 2024?",
+      "answer": "Data Center compute revenue was up 244% in the fiscal year 2024, and the document does not provide the specific revenue figure for this market. [nvidia-10k-fy2024.pdf, 36]",
+      "status": "ok",
+      "faithfulness": 0.0,
+      "context_recall": 0.4167,
+      "source_recall": 1.0,
+      "citation_accuracy": 1.0,
+      "retries": 0,
+      "timings": {
+        "decompose_ms": 0.001,
+        "retrieval_ms": 59.883,
+        "rerank_ms": 0.001,
+        "grading_ms": 552.356,
+        "generation_ms": 604.365,
+        "citation_check_ms": 0.084,
+        "total_ms": 1222.889
+      },
+      "error": null
+    },
+    {
+      "case_id": "nvda-fy24-gross-margin",
+      "variant": "baseline",
+      "question": "What was NVIDIA's gross margin in fiscal year 2024, and how did it change from fiscal year 2023?",
+      "answer": "NVIDIA's gross margin in fiscal year 2024 increased by 244% in Data Center compute revenue, contributing to the overall increase. [nvidia-10k-fy2024.pdf, 33] shows fiscal year 2024 summary indicating a gross margin increase driven by Data Center revenue growth. [nvidia-10k-fy2024.pdf, 3] mentions fiscal year 2024 also included a lower net inventory provisions percentage of revenue, which is a factor in the gross margin increase. [nvidia-10k-fy2024.pdf, 36] states fiscal year 2024 gross margin increased, but does not provide specific year-over-year comparison. Therefore, the exact fiscal year 2024 gross margin is not provided in the given context. The change from fiscal year 2023 is indicated as an increase. [nvidia-10k-fy2024.pdf, 33] mentions fiscal year 2024 also included a $1.4 billion acquisition termination charge, which could have affected gross margin.",
+      "status": "ok",
+      "faithfulness": 0.0,
+      "context_recall": 0.6364,
+      "source_recall": 1.0,
+      "citation_accuracy": 1.0,
+      "retries": 0,
+      "timings": {
+        "decompose_ms": 0.001,
+        "retrieval_ms": 65.072,
+        "rerank_ms": 0.001,
+        "grading_ms": 561.117,
+        "generation_ms": 2415.877,
+        "citation_check_ms": 0.065,
+        "total_ms": 3046.351
+      },
+      "error": null
+    },
+    {
+      "case_id": "nvda-fy24-revenue",
+      "variant": "full",
+      "question": "What was NVIDIA's total revenue for fiscal year 2024, and how much did it grow year over year?",
+      "answer": "NVIDIA's total revenue for fiscal year 2024 was $60,922 million, up 126% from $26,974 million in fiscal year 2023.",
+      "status": "ok",
+      "faithfulness": 1.0,
+      "context_recall": 0.9167,
+      "source_recall": 1.0,
+      "citation_accuracy": 0.0,
+      "retries": 0,
+      "timings": {
+        "decompose_ms": 380.478,
+        "retrieval_ms": 203.875,
+        "rerank_ms": 5690.995,
+        "grading_ms": 645.189,
+        "generation_ms": 691.199,
+        "citation_check_ms": 0.029,
+        "total_ms": 7616.523
+      },
+      "error": null
+    },
+    {
+      "case_id": "nvda-fy24-net-income",
+      "variant": "full",
+      "question": "What was NVIDIA's net income for fiscal year 2024?",
+      "answer": "NVIDIA's net income for fiscal year 2024 was $29,760 million [nvidia-10k-fy2024.pdf, 36].",
+      "status": "ok",
+      "faithfulness": 1.0,
+      "context_recall": 0.8889,
+      "source_recall": 1.0,
+      "citation_accuracy": 1.0,
+      "retries": 0,
+      "timings": {
+        "decompose_ms": 496.979,
+        "retrieval_ms": 213.078,
+        "rerank_ms": 7214.444,
+        "grading_ms": 541.258,
+        "generation_ms": 903.164,
+        "citation_check_ms": 0.09,
+        "total_ms": 9375.829
+      },
+      "error": null
+    },
+    {
+      "case_id": "nvda-fy24-data-center",
+      "variant": "full",
+      "question": "How much revenue did NVIDIA's Data Center market generate in fiscal year 2024?",
+      "answer": "Data Center revenue for fiscal year 2024 was $47.5 billion, up 217% from fiscal year 2023 [nvidia-10k-fy2024.pdf, 36].",
+      "status": "ok",
+      "faithfulness": 1.0,
+      "context_recall": 0.6667,
+      "source_recall": 1.0,
+      "citation_accuracy": 1.0,
+      "retries": 0,
+      "timings": {
+        "decompose_ms": 272.973,
+        "retrieval_ms": 173.611,
+        "rerank_ms": 4395.546,
+        "grading_ms": 527.954,
+        "generation_ms": 561.21,
+        "citation_check_ms": 0.049,
+        "total_ms": 5935.767
+      },
+      "error": null
+    },
+    {
+      "case_id": "nvda-fy24-gross-margin",
+      "variant": "full",
+      "question": "What was NVIDIA's gross margin in fiscal year 2024, and how did it change from fiscal year 2023?",
+      "answer": "NVIDIA's gross margin in fiscal year 2024 was 72.7%. In fiscal year 2023, it was 56.9%. The gross margin increased from 56.9% in fiscal year 2023 to 72.7% in fiscal year 2024.",
+      "status": "ok",
+      "faithfulness": 0.3333,
+      "context_recall": 0.9091,
+      "source_recall": 1.0,
+      "citation_accuracy": 0.0,
+      "retries": 0,
+      "timings": {
+        "decompose_ms": 393.444,
+        "retrieval_ms": 233.165,
+        "rerank_ms": 4553.23,
+        "grading_ms": 600.971,
+        "generation_ms": 695.366,
+        "citation_check_ms": 0.108,
+        "total_ms": 6485.065
+      },
+      "error": null
+    }
+  ],
+  "markdown": "| Variant | Faithfulness | Context Recall | Source Recall | Citation Acc. | p95 Latency (s) | Mean Latency (s) | Answer Rate | Mean Retries | Cases |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| baseline | 0.500 | 0.492 | 1.000 | 1.000 | 2.849 | 1.780 | 1.000 | 0.00 | 4 |\n| full | 0.833 | 0.845 | 1.000 | 0.500 | 9.112 | 7.353 | 1.000 | 0.00 | 4 |\n\n| Variant | p95 retrieval (ms) | p95 rerank (ms) | p95 generation (ms) | p95 end-to-end (ms) |\n| --- | ---: | ---: | ---: | ---: |\n| baseline | 326.5 | 0.0 | 2147.4 | 2849.4 |\n| full | 230.2 | 6985.9 | 872.0 | 9111.9 |",
+  "json_path": null,
+  "markdown_path": null
+}
