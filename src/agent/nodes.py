@@ -63,7 +63,7 @@ DECOMPOSE_SYSTEM = (
 
 GRADE_SYSTEM = (
     "You are a strict evidence grader for retrieval-augmented question answering.\n"
-    "For each numbered chunk, decide whether it contains information that materially helps "
+    "The user message lists numbered chunks. Score every chunk for how much it helps "
     "answer the question.\n"
     "Scoring rubric:\n"
     "- 1.0: directly states the answer (including inside a table).\n"
@@ -71,8 +71,8 @@ GRADE_SYSTEM = (
     "- 0.4-0.6: related context that narrows the search but cannot answer alone.\n"
     "- 0.0-0.3: unrelated, boilerplate, table of contents or a different period/entity.\n"
     "Be conservative: a chunk about the right company but the wrong fiscal year is at most 0.3.\n"
-    'Respond with JSON only: {{"grades": [{{"chunk_id": "c1", "relevance": 0.0, '
-    '"reason": "short justification"}}]}}'
+    "Return one score per chunk number, as compact JSON with no commentary:\n"
+    '{"grades": {"1": 0.9, "2": 0.0}}'
 )
 
 REWRITE_SYSTEM = (
@@ -110,6 +110,59 @@ def _elapsed_ms(started: float) -> float:
 
 def _clean_query(value: str) -> str:
     return " ".join(value.strip().strip("\"'").split())[:_MAX_SUB_QUERY_CHARS]
+
+
+def _parse_grades(payload: Any, documents: Sequence[SearchHit]) -> dict[str, GradeResult]:
+    """Parse grader output into ``chunk_id -> GradeResult``.
+
+    Accepts a map keyed by chunk number or chunk id (``{"1": 0.9}``) as well as the
+    older list form; small local models rarely reproduce long ids verbatim, so the
+    chunk number is the primary key. Unknown keys are dropped and scores clamped.
+    """
+    entries = payload.get("grades") if isinstance(payload, dict) else payload
+    by_position = {str(index): doc.chunk_id for index, doc in enumerate(documents, start=1)}
+    valid = set(by_position.values())
+
+    def resolve(key: Any) -> str | None:
+        text = str(key).strip()
+        return text if text in valid else by_position.get(text)
+
+    def to_score(value: Any) -> float | None:
+        if isinstance(value, dict):
+            value = value.get("relevance", value.get("score"))
+        try:
+            return min(max(float(value), 0.0), 1.0)
+        except (TypeError, ValueError):
+            return None
+
+    pairs: list[tuple[Any, Any, Any]] = []
+    if isinstance(entries, dict):
+        pairs = [(key, value, None) for key, value in entries.items()]
+    elif isinstance(entries, list):
+        for entry in entries:
+            if isinstance(entry, dict):
+                key = entry.get("chunk_id", entry.get("index", entry.get("id")))
+                pairs.append((key, entry.get("relevance", entry.get("score")), entry.get("reason")))
+    else:
+        raise ValueError("grader response has no 'grades' map or list")
+
+    grades: dict[str, GradeResult] = {}
+    for key, value, reason in pairs:
+        if key is None:
+            continue
+        chunk_id = resolve(key)
+        score = to_score(value)
+        if chunk_id is None or score is None:
+            continue
+        grades[chunk_id] = GradeResult(
+            chunk_id=chunk_id,
+            relevance=score,
+            reason=(str(reason)[:300] or None) if reason else None,
+            graded_by="llm",
+        )
+    if not grades:
+        raise ValueError("grader response contained no usable scores")
+    return grades
 
 
 def _heuristic_relevance(query: str, hit: SearchHit) -> float:
@@ -322,43 +375,21 @@ class AgentNodes:
             user = (
                 f"Question: {query}\n\n"
                 + "\n\n".join(
-                    f"CHUNK {document.chunk_id} | {document.source_file} page "
+                    f"CHUNK {position} | {document.chunk_id} | {document.source_file} page "
                     f"{document.page_label} | section: {document.section or 'n/a'}\n"
                     f"{document.text[:_MAX_GRADER_CHARS]}"
-                    for document in documents
+                    for position, document in enumerate(documents, start=1)
                 )
             )
             try:
                 raw = await self._deps.llm.complete(
                     [Message("system", system), Message("user", user)],
                     temperature=self._deps.llm_settings.judge_temperature,
-                    max_tokens=900,
+                    max_tokens=400,
                     model=self._deps.llm_settings.effective_judge_model,
                 )
-                payload = extract_json(raw)
-                entries = payload.get("grades") if isinstance(payload, dict) else payload
-                if not isinstance(entries, list):
-                    raise ValueError("grader response has no 'grades' list")
-                for entry in entries:
-                    if not isinstance(entry, dict):
-                        continue
-                    chunk_id = str(entry.get("chunk_id", "")).strip()
-                    if chunk_id not in heuristic:
-                        continue
-                    raw_score = entry.get("relevance", entry.get("score", 0.0))
-                    if raw_score is None:
-                        continue
-                    try:
-                        relevance = float(raw_score)
-                    except (TypeError, ValueError):
-                        continue
-                    grades[chunk_id] = GradeResult(
-                        chunk_id=chunk_id,
-                        relevance=min(max(relevance, 0.0), 1.0),
-                        reason=str(entry.get("reason") or "")[:300] or None,
-                        graded_by="llm",
-                    )
-                used_llm = bool(grades)
+                grades = _parse_grades(extract_json(raw), documents)
+                used_llm = True
             except (LLMError, ValueError) as exc:
                 logger.warning(
                     "LLM grading failed, falling back to lexical relevance",
@@ -382,7 +413,11 @@ class AgentNodes:
             if document.chunk_id in grades
         ]
         relevant = [grade for grade in ordered if grade.relevance >= settings.relevance_threshold]
-        sufficient = len(relevant) >= settings.min_relevant_chunks
+        # When the grader itself broke, proceed with the retrieved evidence and let
+        # generation plus citation checks guard the answer instead of failing closed.
+        sufficient = (
+            len(relevant) >= settings.min_relevant_chunks if used_llm else bool(ordered)
+        )
         elapsed = _elapsed_ms(started)
         return {
             "grades": ordered,

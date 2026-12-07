@@ -82,7 +82,7 @@ reranker:
 agent:
   max_retries: 2
   relevance_threshold: 0.6
-  min_relevant_chunks: 2
+  min_relevant_chunks: 1
   max_sub_queries: 4
   max_context_tokens: 6000
   require_citations: true

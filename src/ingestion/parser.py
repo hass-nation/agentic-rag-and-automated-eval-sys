@@ -270,7 +270,7 @@ class DoclingParser:
     def parse(self, path: Path, *, doc_id: str | None = None) -> ParsedDocument:
         try:
             from docling.datamodel.base_models import ConversionStatus
-            from docling_core.types.doc.document import TableItem
+            from docling_core.types import doc as docling_doc
         except ImportError as exc:  # pragma: no cover - optional extra
             msg = (
                 "parsing.backend=docling requires the docling extra: "
@@ -284,9 +284,14 @@ class DoclingParser:
             raise ParseError(msg)
 
         converter = self._build_converter()
-        page_range: tuple[int, int | None] = (1, self._settings.max_pages)
         try:
-            result = converter.convert(resolved, page_range=page_range)
+            # Docling validates page_range as (int, int); omitting it converts all pages.
+            if self._settings.max_pages is not None:
+                result = converter.convert(
+                    resolved, page_range=(1, self._settings.max_pages)
+                )
+            else:
+                result = converter.convert(resolved)
         except Exception as exc:  # pragma: no cover - docling pipeline failures
             msg = f"docling failed to convert {resolved.name}: {exc}"
             raise ParseError(msg) from exc
@@ -300,10 +305,14 @@ class DoclingParser:
         page_text: dict[int, list[str]] = {}
         tables_by_page: dict[int, list[TableBlock]] = {}
 
+        # docling-core re-exports TableItem without declaring it in __all__, so it is
+        # resolved dynamically: a static import is invisible to strict mypy.
+        table_item_type = getattr(docling_doc, "TableItem", None)
+
         for item, _level in document.iterate_items():
             page_number = self._page_number(item) or 1
             text_lines = page_text.setdefault(page_number, [])
-            if isinstance(item, TableItem):
+            if table_item_type is not None and isinstance(item, table_item_type):
                 markdown = self._table_markdown(item, document)
                 if not markdown.strip():
                     continue

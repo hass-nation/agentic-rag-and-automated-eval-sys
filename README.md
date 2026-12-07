@@ -152,8 +152,27 @@ FDI_PARSING__BACKEND=pdfplumber \
 uvicorn api.main:app --port 8000
 ```
 
-`/health` reports `degraded` until an LLM key is configured; `/ingest` still
-works (it needs no LLM).
+### 4.3 Local models only (no API key)
+
+Ollama works as the OpenAI-compatible backend and was the setup used for the
+measured run in §9 (generation and grading on the same local model):
+
+```bash
+ollama pull qwen2.5:3b
+
+FDI_QDRANT__MODE=server FDI_QDRANT__URL=http://127.0.0.1:6333 \
+FDI_PARSING__BACKEND=docling \
+FDI_EMBEDDINGS__BACKEND=sentence_transformers \
+FDI_RERANKER__BACKEND=flashrank \
+FDI_LLM__PROVIDER=ollama FDI_LLM__BASE_URL=http://127.0.0.1:11434/v1 \
+FDI_LLM__MODEL=qwen2.5:3b FDI_LLM__JUDGE_MODEL=qwen2.5:3b \
+FDI_LLM__TIMEOUT_S=300 \
+uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+`/health` reports `degraded` until an LLM is configured; `/ingest` still works
+without one. A local Ollama server or any OpenAI-compatible gateway counts as
+configured, so no `OPENAI_API_KEY` is required.
 
 ---
 
@@ -274,15 +293,25 @@ fin-doc-intel-bench --config configs/settings.yaml \
   --out artifacts/benchmarks
 ```
 
-Dataset: JSONL, one case per line (see `configs/benchmark_cases.jsonl`):
+Dataset: JSONL, one case per line (see `configs/benchmark_cases.jsonl`), run
+against a real filing — NVIDIA's FY2024 10-K, 96 pages, fetched with
+`scripts/fetch_corpus.sh`:
 
 ```json
-{"id":"q-001","question":"What was total revenue in fiscal 2023?",
- "gold_answer":"Total revenue was $5,102 million, up 8% from $4,724 million.",
- "gold_sources":[{"source_file":"sample-10k.pdf","page":42}],
- "reference_contexts":["Consolidated Statements of Operations: ..."],
- "tags":["table","numeric"]}
+{"id":"nvda-fy24-revenue",
+ "question":"What was NVIDIA's total revenue for fiscal year 2024, and how much did it grow year over year?",
+ "gold_answer":"Total revenue for fiscal year 2024 was $60,922 million, up 126% from $26,974 million in fiscal year 2023.",
+ "gold_sources":[{"source_file":"nvidia-10k-fy2024.pdf","page":36}],
+ "reference_contexts":["Fiscal Year 2024 Summary: Revenue $60,922 $26,974 Up 126% ($ in millions)."],
+ "tags":["table","numeric","mda"]}
 ```
+
+The four cases are single-fact questions with gold answers read off the PDF:
+revenue ($60,922M, +126%), net income ($29,760M), Data Center revenue ($47,525M)
+and gross margin (72.7%, +15.8 pts). `gold_sources` lists **every** page where
+the fact is stated: a 10-K repeats figures in the MD&A summary and again in the
+detailed statement, so a case counts as recalled or cited when any accepted
+page is retrieved or cited.
 
 ### Metric definitions
 
@@ -290,25 +319,60 @@ Dataset: JSONL, one case per line (see `configs/benchmark_cases.jsonl`):
 | --- | --- |
 | **Faithfulness** | Supported claims / total claims. The LLM judge sees the answer's claims and the retrieved context and returns one boolean per claim; on any judge failure the harness falls back to lexical entailment (≥60% content-token coverage *and* every number present verbatim). |
 | **Context Recall** | Content-token recall of the reference (gold answer, or `reference_contexts` when supplied) against the retrieved context. |
-| **Source Recall** | Gold `(file, page)` locations present in the retrieved set (page window ±1). |
-| **Citation Accuracy** | Gold sources actually cited in the answer (file + page ±1). Detects "right answer, invented citation". |
+| **Source Recall** | At least one accepted gold `(file, page)` location is present in the retrieved set (page window ±1). |
+| **Citation Accuracy** | At least one accepted gold location is cited in the answer (file + page ±1). Detects "right answer, invented citation"; it checks citation validity, not whether the figure is numerically correct. |
 | **p95 Latency** | 95th percentile of end-to-end latency, with a per-step p95 breakdown (retrieval / rerank / generation). |
 
-### Ablation table template
+### Measured ablation (NVIDIA FY2024 10-K)
 
-Numbers below are placeholders — run the benchmark to fill them in.
+Generated 2026-12-07 on a CPU-only Windows 11 desktop: Python 3.12, Docling
+2.156, `BAAI/bge-small-en-v1.5` (384-d), FlashRank 0.2.10
+(`ms-marco-MiniLM-L-12-v2`), Qdrant 1.20.3 server, Ollama `qwen2.5:3b` for both
+generation and grading. Ingestion of the 96-page filing took 406 s and produced
+222 parent / 991 child chunks and 62 tables. Four cases, one run, one judge.
 
 | Variant | Faithfulness | Context Recall | Source Recall | Citation Acc. | p95 Latency (s) | Mean Latency (s) | Answer Rate | Mean Retries | Cases |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| baseline (dense only, no rerank, no correction) | — | — | — | — | — | — | — | — | — |
-| hybrid (dense + BM25, no rerank) | — | — | — | — | — | — | — | — | — |
-| hybrid + rerank | — | — | — | — | — | — | — | — | — |
-| full (+ decomposition, self-correction, parent expansion) | — | — | — | — | — | — | — | — | — |
+| baseline (dense only, no rerank, no correction) | 0.500 | 0.492 | 1.000 | 1.000 | 2.840 | 1.741 | 1.000 | 0.00 | 4 |
+| hybrid (dense + BM25, no rerank) | 0.750 | 0.543 | 0.750 | 0.500 | 1.633 | 1.421 | 1.000 | 0.00 | 4 |
+| hybrid + rerank | 0.833 | 0.845 | 1.000 | 0.500 | 8.838 | 7.460 | 1.000 | 0.00 | 4 |
+| full (+ decomposition, self-correction, parent expansion) | 0.833 | 0.845 | 1.000 | 0.500 | 9.350 | 7.559 | 1.000 | 0.00 | 4 |
 
 | Variant | p95 retrieval (ms) | p95 rerank (ms) | p95 generation (ms) | p95 end-to-end (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| baseline | — | — | — | — |
-| full | — | — | — | — |
+| baseline | 274.9 | 0.0 | 2153.6 | 2839.9 |
+| hybrid | 89.9 | 0.0 | 941.2 | 1633.4 |
+| hybrid_rerank | 284.3 | 7330.3 | 861.5 | 8838.1 |
+| full | 247.2 | 7423.5 | 767.7 | 9350.1 |
+
+What the numbers say, including what they do not:
+
+* Reranking is where the quality jump comes from: context recall goes 0.492 →
+  0.845 and faithfulness 0.500 → 0.833, at the cost of 4–7 s of CPU per query.
+  Generation itself stays under 1 s.
+* Self-correction never fired on these four single-fact questions (every case
+  was sufficient on the first pass, mean retries 0.00), and decomposition
+  returned the original query, so `full` matches `hybrid_rerank`. The loop is
+  exercised by the mocked tests, not by this dataset.
+* Citation accuracy checks provenance, not correctness: `baseline` scores 1.000
+  while answering net income as $60.9B and failing two other cases, because it
+  attaches real page numbers to unsupported claims. Context recall (0.492 vs
+  0.845) and faithfulness (0.500 vs 0.833) expose that gap, which is why the
+  ablation reports all three.
+* Two `full` answers omitted inline citations entirely, so they score 0.000 on
+  citation accuracy and are reported as ungrounded; the 3B local model is the
+  weak link, not the verifier.
+* With four cases, p95 is effectively the maximum of four samples, so treat
+  these numbers as a regression baseline for this stack, not a leaderboard.
+
+Reproduce (with the §4.3 environment variables exported):
+
+```bash
+bash scripts/fetch_corpus.sh                 # data/corpus/nvidia-10k-fy2024.pdf
+curl -s -F "file=@data/corpus/nvidia-10k-fy2024.pdf" localhost:8000/ingest | jq
+fin-doc-intel-bench --config configs/settings.yaml \
+  --variants baseline,hybrid,hybrid_rerank,full --out artifacts/benchmarks
+```
 
 Variant switches live in `AgentVariant` (`decompose`, `hybrid`, `rerank`,
 `self_correction`, `expand_parent`), so the ablation isolates one capability at a
@@ -323,6 +387,10 @@ ruff check src tests          # lint + import order + security checks
 mypy src                      # strict typing (pydantic plugin enabled)
 pytest -q                     # 17 tests, fully mocked
 ```
+
+`.github/workflows/ci.yml` runs the same three commands on every push and pull
+request with only the `dev` extras installed, so the gates are also checked
+without Docling, PyTorch or a model download.
 
 The suite covers: config env precedence, chunk/table/parent invariants, an
 in-memory hybrid index round-trip, the happy-path citation mapping,
@@ -365,4 +433,14 @@ called), the ablation metric primitives, and the HTTP/SSE surface including the
   always included (truncated) and the rest are dropped by the budget.
 * No authentication or per-user isolation on the API; put it behind your gateway.
 * Evaluation uses a single judge model; no inter-annotator agreement or
-  bootstrap confidence intervals yet.
+  bootstrap confidence intervals yet. The published run used a 3B local model as
+  both generator and judge, which is the main source of noise.
+* The ablation covers one filing and four questions. It is a regression baseline
+  for this stack, not a claim about general financial QA accuracy.
+* Reranking is the CPU bottleneck (4–7 s per query with the L-12 cross-encoder on
+  ~30 candidates). A GPU or a smaller FlashRank model is the first knob for
+  interactive latency.
+* Small local models occasionally return an answer with no inline citation at
+  all. The verifier marks the answer ungrounded and reports it; it does not
+  regenerate, so `agent.require_citations` is an observability signal rather
+  than a hard block.

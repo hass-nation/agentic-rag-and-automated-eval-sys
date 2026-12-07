@@ -168,30 +168,37 @@ def token_recall(reference: str, context: str) -> float:
 
 
 def source_recall(hits: Sequence[SearchHit], gold_sources: Sequence[GoldSource]) -> float:
-    """Fraction of gold sources retrieved (file match, page within +/-1)."""
+    """1.0 when the retrieved set covers an accepted gold location.
+
+    ``gold_sources`` lists every page where the fact is stated, because filings
+    repeat figures in the summary and again in the detailed statement; a case
+    counts as recalled when any of those pages is retrieved (file match, page
+    within +/-1) and as missed when none is.
+    """
     if not gold_sources:
         return 0.0
-    found = 0
     for gold in gold_sources:
         for hit in hits:
             if hit.source_file.lower() != gold.source_file.lower():
                 continue
             low, high = min(hit.page_start, hit.page_end), max(hit.page_start, hit.page_end)
             if low - 1 <= gold.page <= high + 1:
-                found += 1
-                break
-    return found / len(gold_sources)
+                return 1.0
+    return 0.0
 
 
 def citation_accuracy(
     citations: Sequence[Any], gold_sources: Sequence[GoldSource]
 ) -> float:
-    """Fraction of gold sources cited by the answer (file match, page within +/-1)."""
-    if not gold_sources:
+    """1.0 when the answer cites an accepted gold location.
+
+    Citing any page where the fact is stated is accurate and citing none of them
+    is not, so a correct answer that points at the summary table is not punished
+    for skipping the detailed statement that repeats the same figure. ``page_end``
+    is honoured for citations that span a printed range.
+    """
+    if not gold_sources or not citations:
         return 0.0
-    if not citations:
-        return 0.0
-    found = 0
     for gold in gold_sources:
         for citation in citations:
             page = int(getattr(citation, "page", 0))
@@ -201,9 +208,8 @@ def citation_accuracy(
                 str(getattr(citation, "source_file", "")).lower() == gold.source_file.lower()
                 and page - 1 <= gold.page <= high + 1
             ):
-                found += 1
-                break
-    return found / len(gold_sources)
+                return 1.0
+    return 0.0
 
 
 # --------------------------------------------------------------------------- #

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import shutil
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -226,7 +227,11 @@ def create_app(
             raise HTTPException(status_code=415, detail="only PDF files are supported")
 
         settings.paths.ensure()
-        target = settings.paths.upload_dir / f"{uuid.uuid4().hex}-{filename}"
+        # Stage in a per-upload directory so the original filename (and therefore
+        # the citation label) survives; the directory is removed afterwards.
+        target_dir = settings.paths.upload_dir / uuid.uuid4().hex
+        target_dir.mkdir(parents=True, exist_ok=True)
+        target = target_dir / filename
         size = 0
         try:
             with target.open("wb") as handle:
@@ -245,20 +250,17 @@ def create_app(
                     raise HTTPException(status_code=415, detail="file is not a valid PDF")
             result = await current.ingest_file(target, doc_id=doc_id, replace=replace)
         except HTTPException:
-            target.unlink(missing_ok=True)
             raise
         except ParseError as exc:
-            target.unlink(missing_ok=True)
             raise HTTPException(status_code=422, detail=f"parse failed: {exc}") from exc
         except ChunkingError as exc:
-            target.unlink(missing_ok=True)
             raise HTTPException(status_code=422, detail=f"chunking failed: {exc}") from exc
         except Exception as exc:
-            target.unlink(missing_ok=True)
             logger.exception("ingestion failed")
             raise HTTPException(status_code=500, detail=f"ingestion failed: {exc}") from exc
         finally:
             await file.close()
+            shutil.rmtree(target_dir, ignore_errors=True)
         return result
 
     return app

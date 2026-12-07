@@ -152,7 +152,7 @@ class RerankerSettings(_Section):
 class AgentSettings(_Section):
     max_retries: int = Field(default=2, ge=0, le=5)
     relevance_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
-    min_relevant_chunks: int = Field(default=2, ge=1)
+    min_relevant_chunks: int = Field(default=1, ge=1)
     max_sub_queries: int = Field(default=4, ge=1, le=8)
     max_context_tokens: int = Field(default=6000, gt=0)
     require_citations: bool = True
