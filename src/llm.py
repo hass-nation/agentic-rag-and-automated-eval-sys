@@ -8,6 +8,7 @@ Ollama. Tests inject a scripted implementation of the ``LLMClient`` protocol.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import re
 from collections.abc import Sequence
@@ -16,7 +17,7 @@ from typing import Any, Literal, Protocol, runtime_checkable
 
 import httpx
 
-from config import LLMSettings, Settings
+from config import Settings
 from telemetry import get_logger
 
 logger = get_logger("llm")
@@ -122,7 +123,8 @@ class OpenAICompatibleClient:
                 continue
             if response.status_code in _RETRYABLE_STATUS:
                 last_error = LLMError(
-                    f"LLM endpoint returned {response.status_code}", status_code=response.status_code
+                    f"LLM endpoint returned {response.status_code}",
+                    status_code=response.status_code,
                 )
                 await self._backoff(attempt, retry_after=response.headers.get("Retry-After"))
                 continue
@@ -142,10 +144,8 @@ class OpenAICompatibleClient:
     async def _backoff(self, attempt: int, retry_after: str | None = None) -> None:
         delay = min(0.5 * (2**attempt), 8.0)
         if retry_after:
-            try:
+            with contextlib.suppress(ValueError):
                 delay = min(max(float(retry_after), 0.0), 10.0)
-            except ValueError:
-                pass
         logger.debug("retrying LLM call", extra={"extra_fields": {"attempt": attempt}})
         await asyncio.sleep(delay)
 
@@ -245,7 +245,3 @@ def _balanced_json(text: str) -> str | None:
                 return text[start : index + 1]
     return None
 
-
-def placeholder_llm_settings() -> LLMSettings:
-    """Convenience factory used by tests and offline tooling."""
-    return LLMSettings()

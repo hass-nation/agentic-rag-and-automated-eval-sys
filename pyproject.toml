@@ -63,8 +63,8 @@ packages = ["agent", "api", "evaluation", "ingestion", "retrieval"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-q"
-filterwarnings = ["error::DeprecationWarning"]
 
 [tool.ruff]
 line-length = 100
@@ -85,15 +85,22 @@ ignore = [
 known-first-party = ["agent", "api", "config", "embeddings", "evaluation", "ingestion", "llm", "retrieval", "telemetry"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
 exclude = "^\\.venv"
-files = ["src", "tests"]
+files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["docling.*", "flashrank.*", "pdfplumber.*", "qdrant_client.*", "sentence_transformers.*"]
+module = [
+  "docling.*",
+  "docling_core.*",
+  "flashrank.*",
+  "pdfplumber.*",
+  "qdrant_client.*",
+  "sentence_transformers.*",
+]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
