@@ -1,0 +1,117 @@
+# ---------------------------------------------------------------------------
+# fin-doc-intel runtime configuration.
+#
+# Every value can be overridden by an environment variable using the FDI_
+# prefix and a double underscore for nesting, e.g.
+#   FDI_RETRIEVAL__TOP_K_FINAL=10
+#   FDI_QDRANT__URL=http://localhost:6333
+# Secrets must NOT live in this file: OPENAI_API_KEY (or FDI_API_KEY) is read
+# from the environment / .env only.
+# ---------------------------------------------------------------------------
+app_name: fin-doc-intel
+environment: prod
+
+llm:
+  # Any OpenAI-compatible /chat/completions endpoint: OpenAI, Azure OpenAI
+  # gateway, vLLM, Ollama (http://localhost:11434/v1), Groq, ...
+  provider: openai-compatible
+  base_url: https://api.openai.com/v1
+  model: gpt-4o-mini
+  judge_model: gpt-4o-mini
+  temperature: 0.0
+  judge_temperature: 0.0
+  max_tokens: 1400
+  timeout_s: 60.0
+  max_retries: 3
+
+embeddings:
+  backend: sentence_transformers # sentence_transformers | hash
+  model: BAAI/bge-small-en-v1.5
+  dimension: 384 # used by the dependency-free `hash` backend only
+  batch_size: 32
+  device: cpu
+
+qdrant:
+  mode: server # server | memory
+  url: http://localhost:6333
+  api_key: null
+  collection: fin_doc_chunks
+  dense_vector_name: dense
+  sparse_vector_name: sparse
+  distance: cosine
+  timeout_s: 30.0
+  on_disk_payload: true
+
+parsing:
+  backend: docling # docling | pdfplumber
+  do_ocr: false
+  do_table_structure: true
+  table_mode: markdown # markdown | html
+  max_pages: null
+
+chunking:
+  parent_target_tokens: 900
+  child_target_tokens: 280
+  child_overlap_tokens: 64
+  min_child_tokens: 32
+  chars_per_token: 4.0
+  respect_tables: true
+  semantic_boundaries: true
+  semantic_threshold: 0.62
+  max_parent_chars: 8000
+
+retrieval:
+  hybrid: true
+  top_k_dense: 40
+  top_k_sparse: 40
+  top_k_fused: 24
+  top_k_final: 6
+  rrf_k: 60
+  score_threshold: null
+  expand_parent: true
+  max_chunks_per_doc: 6
+
+reranker:
+  enabled: true
+  backend: flashrank # flashrank | cross_encoder | lexical | none
+  model: ms-marco-MiniLM-L-12-v2
+  top_n: 8
+  batch_size: 16
+  device: cpu
+
+agent:
+  max_retries: 2
+  relevance_threshold: 0.6
+  min_relevant_chunks: 2
+  max_sub_queries: 4
+  max_context_tokens: 6000
+  require_citations: true
+  insufficient_evidence_message: >-
+    I could not find sufficient evidence in the indexed documents to answer this
+    question reliably. Please rephrase the question or ingest the relevant filing.
+
+api:
+  host: 0.0.0.0
+  port: 8000
+  cors_origins: ["http://localhost:3000", "http://127.0.0.1:3000"]
+  max_upload_mb: 40
+  sse_heartbeat_s: 15.0
+  request_timeout_s: 180.0
+
+evaluation:
+  dataset_path: configs/benchmark_cases.jsonl
+  output_dir: artifacts/benchmarks
+  judge_enabled: true
+  faithfulness_threshold: 0.7
+  recall_threshold: 0.6
+
+paths:
+  data_dir: data
+  upload_dir: data/uploads
+  artifact_dir: artifacts
+  bm25_stats_path: artifacts/bm25_stats.json
+
+observability:
+  log_level: INFO
+  json_logs: true
+  record_step_timings: true
