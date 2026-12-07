@@ -270,7 +270,7 @@ class DoclingParser:
     def parse(self, path: Path, *, doc_id: str | None = None) -> ParsedDocument:
         try:
             from docling.datamodel.base_models import ConversionStatus
-            from docling_core.types.doc import TableItem
+            from docling_core.types.doc.document import TableItem
         except ImportError as exc:  # pragma: no cover - optional extra
             msg = (
                 "parsing.backend=docling requires the docling extra: "

@@ -36,7 +36,7 @@ docling = ["docling>=2.60,<3"]
 # Dense embeddings from sentence-transformers.
 embeddings = ["sentence-transformers>=3.0,<6"]
 # FlashRank cross-encoder reranking (ONNX runtime, no torch).
-rerank = ["flashrank>=0.4,<1"]
+rerank = ["flashrank>=0.2.9,<1"]
 dev = [
   "mypy>=1.11,<2",
   "pytest>=8.2,<9",
@@ -46,7 +46,7 @@ dev = [
 ]
 all = [
   "docling>=2.60,<3",
-  "flashrank>=0.4,<1",
+  "flashrank>=0.2.9,<1",
   "sentence-transformers>=3.0,<6",
 ]
 

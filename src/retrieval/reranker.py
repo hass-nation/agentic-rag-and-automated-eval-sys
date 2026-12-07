@@ -16,6 +16,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from config import RerankerSettings, Settings
@@ -148,7 +149,7 @@ class FlashRankReranker:
 
     name = "flashrank"
 
-    def __init__(self, model_name: str, *, cache_dir: str | None = None) -> None:
+    def __init__(self, model_name: str, *, cache_dir: str | Path | None = None) -> None:
         try:
             from flashrank import Ranker
         except ImportError as exc:  # pragma: no cover - optional extra
@@ -157,7 +158,12 @@ class FlashRankReranker:
                 "pip install 'fin-doc-intel[rerank]'"
             )
             raise RerankerUnavailableError(msg) from exc
-        self._ranker: Any = Ranker(model_name=model_name, cache_dir=cache_dir)
+        options: dict[str, Any] = {"model_name": model_name}
+        if cache_dir is not None:
+            resolved = Path(cache_dir)
+            resolved.mkdir(parents=True, exist_ok=True)
+            options["cache_dir"] = str(resolved)
+        self._ranker: Any = Ranker(**options)
 
     async def rerank(
         self, query: str, hits: Sequence[SearchHit], *, top_n: int
@@ -199,7 +205,9 @@ def build_reranker(settings: Settings) -> Reranker:
             return CrossEncoderReranker(
                 cfg.model, batch_size=cfg.batch_size, device=cfg.device
             )
-        return FlashRankReranker(cfg.model)
+        return FlashRankReranker(
+            cfg.model, cache_dir=settings.paths.artifact_dir / "flashrank"
+        )
     except RerankerUnavailableError:
         raise
     except Exception as exc:  # pragma: no cover - model download failures
