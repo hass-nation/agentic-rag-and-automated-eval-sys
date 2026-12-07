@@ -365,6 +365,8 @@ What the numbers say, including what they do not:
 * With four cases, p95 is effectively the maximum of four samples, so treat
   these numbers as a regression baseline for this stack, not a leaderboard.
 
+The report behind both tables is committed at `artifacts/benchmarks/benchmark-20261207T064133Z.json` (with a `.md` summary), including per-case answers, retrieved chunk ids and per-step timings.
+
 Reproduce (with the §4.3 environment variables exported):
 
 ```bash
